@@ -49,10 +49,15 @@ def parse(htmldoc):
         if i < len(titles): d["lot"], d["title"] = titles[i][0], titles[i][1].strip()
     return {r: d for r, d in found.items() if r in refs or d["url"]}
 
+def _complain(what):
+    # 02.12 (Максим, опрос Фабрики Т3 «сбои программ» — не в Telegram): сбой сверки — жалобой Техдиректору.
+    import subprocess
+    subprocess.run([os.path.expanduser("~/dev/assistant/bin/complain"), "antiq-weekly", what], capture_output=True, timeout=30,
+                   env=dict(os.environ, COMPLAIN_FROM="antiq-weekly"))
+
 def check():
     if not os.path.isdir(PROFILE):
-        A.tg("🏺 Антиквариат: недельная сверка не выполнена — нет сессии Invaluable.\n"
-             "Запусти один раз на Mini:\n/usr/bin/python3 ~/.claude-assistant/antiq/antiq_weekly.py login")
+        _complain("недельная сверка не выполнена — нет профиля Chrome с сессией Invaluable (нужен login)")
         A.log("нет профиля Chrome — нужен login"); return
     known = set()
     for l in A.nq(A.DB_LOTS):
@@ -66,23 +71,22 @@ def check():
         seen.update(parse(doc))
         A.log("страница %d: карточек %d" % (p, len(seen)))
     if logged_out or not seen:
-        A.tg("🏺 Антиквариат: сессия Invaluable протухла — недельная сверка не прошла.\n"
-             "Обнови вход: /usr/bin/python3 ~/.claude-assistant/antiq/antiq_weekly.py login")
+        _complain("сессия Invaluable протухла — недельная сверка не прошла (нужен login)")
         A.log("сессия протухла"); return
     new = {r: d for r, d in seen.items() if r not in known}
     st = A.state(); st["last_weekly_iso"] = A.iso(A.now()); st["weekly_seen"] = len(seen)
     A.save_state(st)
     if not new:
         A.log("новых лотов нет (в кабинете %d, в Notion %d)" % (len(seen), len(known)))
-        A.tg("🏺 Антиквариат, недельная сверка: новых покупок нет. В кабинете %d лотов, в базе %d."
-             % (len(seen), len(known)))
+        # 02.12: «без изменений» — только журнал (Максим, опрос Фабрики Т3)
         return
     lines = ["🏺 Антиквариат: в кабинете есть покупки, которых нет в базе — %d" % len(new), ""]
     for r, d in sorted(new.items()):
         lines.append("• Лот %s %s\n  %s" % (d["lot"] or "?", (d["title"] or "")[:70], d["url"] or r))
     lines.append("\nЗаведу карточки и досье по команде — напиши «заведи новые лоты».")
     open(os.path.join(A.ANTIQ, "new_lots.json"), "w").write(json.dumps(new, ensure_ascii=False, indent=1))
-    A.tg("\n".join(lines)[:3900])
+    # 02.12 (Максим: «Только срочное»): новые покупки — не срочно; список в new_lots.json и журнал → утренняя сводка (шаг 2)
+    A.log("\n".join(lines)[:3900].replace("\n", " | "))
     A.log("новых лотов: %d (сохранены в new_lots.json)" % len(new))
 
 if __name__ == "__main__":

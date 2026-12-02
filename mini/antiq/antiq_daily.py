@@ -359,7 +359,10 @@ def main():
         msg = "🏺 Антиквариат: без изменений (%s)" % A.today()
     A.log(msg.replace("\n", " | ")[:600])
     if not DRY:
-        A.tg(msg)
+        # 02.12 (Максим: «Только срочное»; «сообщения „без изменений“» и лишние утренние о посылках — убрать; «Да, делать»):
+        # в Telegram — только срочное по доставке: посылки сняты со склада или срок хранения; остальное — журнал (сводка, шаг 2).
+        if lost or deadlines:
+            A.tg("🏺 Антиквариат — срочно %s\n\n%s" % (A.today(), "\n\n".join(p for p in parts if p.startswith(("‼️ ПОСЫЛКИ", "СРОКИ")))))
         st["last_scan"] = scan_start
         st["last_run_iso"] = A.iso(scan_start)
         st["last_changes"] = len(changes)

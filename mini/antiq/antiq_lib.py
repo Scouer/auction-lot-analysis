@@ -162,6 +162,19 @@ def gmsg(mid):
 
 # ---------- Telegram ----------
 def tg(text):
+    """02.12 (Максим, опрос Фабрики: «Да, делать»): через общий отправитель tg_notify.py — тихие часы 23:00–08:00 по его
+    местному времени и ночная очередь действуют и здесь. Откат — antiq_lib.py.bak-20261202-tg (прямой sendMessage ниже)."""
+    try:
+        r = subprocess.run(["/usr/bin/python3", os.path.expanduser("~/.claude-assistant/tg_notify.py"), "--log", "antiq-tg.log"],
+                           input=text, capture_output=True, text=True, timeout=120)
+        if r.returncode != 0:
+            log("TG (tg_notify) rc=%s %s" % (r.returncode, (r.stderr or r.stdout)[:200]))
+        return r.returncode == 0
+    except Exception as e:
+        log("TG (tg_notify) ошибка: %s" % e)
+        return False
+
+def tg_direct(text):
     c = cfg()
     tok = c.get("BOT_TOKEN") or c.get("TELEGRAM_BOT_TOKEN") or c.get("TG_BOT_TOKEN")
     if not tok:
@@ -179,7 +192,7 @@ def tg(text):
         ok = True
         for k, ch in enumerate(chunks, 1):
             head = "" if len(chunks) == 1 else "(%d/%d)\n" % (k, len(chunks))
-            ok = tg(head + ch) and ok
+            ok = tg_direct(head + ch) and ok
             time.sleep(1)
         return ok
     data = urllib.parse.urlencode({"chat_id": TG_CHAT, "text": text[:4000],
